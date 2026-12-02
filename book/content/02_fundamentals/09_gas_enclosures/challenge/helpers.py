@@ -20,8 +20,24 @@ PUMPING_SPEED = 1e-8  # m3/s
 FINAL_TIME = 5000.0  # s
 
 
-def _build_model():
+
+def _finish_and_run(model):
+    """Add the parts of the script covered in later chapters, then run it."""
+    gas = model.boundary_conditions[0].gas_pressure
+    pressure = F.GasPressure(field=gas)
+    model.exports = [pressure]
+    model.settings = F.Settings(
+        atol=1e10, rtol=1e-10, transient=True, final_time=FINAL_TIME, stepsize=F.Stepsize(50)
+    )
+    model.initialise()
+    model.run()
+    return np.array(pressure.t), np.array(pressure.data)
+
+
+def _reference(with_pump):
+    """The expected answer, on a separate model built like the challenge script."""
     model = F.HydrogenTransportProblemDiscontinuous()
+    model.show_progress_bar = False
     model.mesh = F.Mesh1D(np.linspace(0, THICKNESS, num=100))
     material = F.Material(D_0=1e-7, E_D=0.2)
     slab = F.VolumeSubdomain1D(id=1, borders=[0, THICKNESS], material=material)
@@ -31,10 +47,10 @@ def _build_model():
 
     hydrogen = F.Species("H", subdomains=[slab])
     model.species = [hydrogen]
+    model.initial_conditions = [F.InitialConcentration(value=1e21, species=hydrogen, volume=slab)]
     model.temperature = TEMPERATURE
 
     gas = F.GasSpecies(name="H2", initial_pressure=0.0)
-    # at the surface two H atoms leave the wall as one H2 molecule (and the reverse)
     model.boundary_conditions = [
         F.SurfaceReactionBC(
             reactant=[hydrogen, hydrogen],
@@ -46,48 +62,27 @@ def _build_model():
             subdomain=right,
         )
     ]
-    # the wall starts full of hydrogen
-    model.initial_conditions = [F.InitialConcentration(value=1e21, species=hydrogen, volume=slab)]
-    model.settings = F.Settings(
-        atol=1e10, rtol=1e-10, transient=True, final_time=FINAL_TIME, stepsize=F.Stepsize(50)
-    )
-    return model, right, gas
+    model.enclosures = [
+        F.Enclosure(
+            volume=VOLUME,
+            species=[gas],
+            temperature=TEMPERATURE,
+            surfaces={right: AREA},
+            openings=[F.Pump(pumping_speed=PUMPING_SPEED)] if with_pump else [],
+        )
+    ]
+    return _finish_and_run(model)
 
 
-def _run(model, gas, enclosure):
-    model.enclosures = [enclosure]
-    pressure = F.GasPressure(field=gas)
-    model.exports = [pressure]
-    model.initialise()
-    model.run()
-    return np.array(pressure.t), np.array(pressure.data)
-
-
-def _reference(with_pump):
-    model, right, gas = _build_model()
-    model.show_progress_bar = False
-    enclosure = F.Enclosure(
-        volume=VOLUME,
-        species=[gas],
-        temperature=TEMPERATURE,
-        surfaces={right: AREA},
-        openings=[F.Pump(pumping_speed=PUMPING_SPEED)] if with_pump else [],
-    )
-    return _run(model, gas, enclosure)
-
-
-# The objects the challenge script needs to write its enclosure
-_model, wall_surface, H2 = _build_model()
-
-
-def solve_plot_and_check(chamber, filename="my_result.png"):
-    """Run the simulation with the given enclosure, save a plot, check it."""
+def finish_solve_plot_and_check(model, filename="my_result.png"):
+    """Finish the model, run it with its enclosure, save a plot, check it."""
+    chamber = model.enclosures[0] if model.enclosures else None
     if chamber is None:
         raise SystemExit("Not yet! Replace the 'None' in the YOUR TURN block and run again.")
     if not isinstance(chamber, F.Enclosure):
         raise SystemExit("Almost there: the chamber must be an F.Enclosure.")
 
-    t, pressure = _run(_model, H2, chamber)
+    t, pressure = _finish_and_run(model)
     t_closed, pressure_closed = _reference(with_pump=False)
     t_ref, pressure_ref = _reference(with_pump=True)
 

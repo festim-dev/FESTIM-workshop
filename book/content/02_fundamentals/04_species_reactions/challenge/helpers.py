@@ -18,48 +18,54 @@ TRAP_DENSITY = 5e25  # traps/m3
 RATES = dict(k_0=9e-17, E_k=0.39, p_0=1e13, E_p=1.2)
 
 
-def _build_model():
-    model = F.HydrogenTransportProblem()
-    model.mesh = F.Mesh1D(np.linspace(0, THICKNESS, 501))
 
-    tungsten = F.Material(D_0=4.1e-7, E_D=0.39)
-    volume = F.VolumeSubdomain1D(id=1, borders=[0, THICKNESS], material=tungsten)
-    left = F.SurfaceSubdomain1D(id=1, x=0)
-    right = F.SurfaceSubdomain1D(id=2, x=THICKNESS)
-    model.subdomains = [volume, left, right]
+def _profile(species):
+    solution = species.post_processing_solution
+    x = solution.function_space.mesh.geometry.x[:, 0]
+    order = np.argsort(x)
+    return x[order], solution.x.array[order]
 
-    mobile = F.Species("H")
-    model.boundary_conditions = [
-        F.FixedConcentrationBC(left, value=1e21, species=mobile),
-        F.FixedConcentrationBC(right, value=0, species=mobile),
-    ]
+
+def _finish_and_run(model):
+    """Add the parts of the script covered in later chapters, then run it."""
     model.temperature = 500
     model.settings = F.Settings(
         atol=1e10, rtol=1e-10, final_time=FINAL_TIME, stepsize=F.Stepsize(20)
     )
-    return model, volume, mobile
-
-
-def _run(model, mobile, trapped, reaction):
-    model.species = [mobile, trapped]
-    model.reactions = [reaction]
     model.initialise()
     model.run()
-    profiles = []
-    for species in (mobile, trapped):
-        solution = species.post_processing_solution
-        x = solution.function_space.mesh.geometry.x[:, 0]
-        order = np.argsort(x)
-        profiles.append((x[order], solution.x.array[order]))
-    return profiles
+    return [_profile(species) for species in model.species]
 
 
-# The objects the challenge script needs to write its species and reaction
-_model, wall, mobile_H = _build_model()
+def _reference():
+    """The expected answer, on a separate model built like the challenge script."""
+    model = F.HydrogenTransportProblem()
+    model.show_progress_bar = False
+    model.mesh = F.Mesh1D(np.linspace(0, THICKNESS, 501))
+    tungsten = F.Material(D_0=4.1e-7, E_D=0.39)
+    wall = F.VolumeSubdomain1D(id=1, borders=[0, THICKNESS], material=tungsten)
+    left = F.SurfaceSubdomain1D(id=1, x=0)
+    right = F.SurfaceSubdomain1D(id=2, x=THICKNESS)
+    model.subdomains = [wall, left, right]
+
+    mobile = F.Species("H")
+    trapped = F.Species("trapped_H", mobile=False)
+    empty = F.ImplicitSpecies(n=TRAP_DENSITY, others=[trapped])
+    model.species = [mobile, trapped]
+    model.reactions = [
+        F.ArrheniusReaction(reactant=[mobile, empty], product=[trapped], volume=wall, **RATES)
+    ]
+    model.boundary_conditions = [
+        F.FixedConcentrationBC(left, value=1e21, species=mobile),
+        F.FixedConcentrationBC(right, value=0, species=mobile),
+    ]
+    return _finish_and_run(model)
 
 
-def solve_plot_and_check(trapped_H, trapping, filename="my_result.png"):
-    """Run the simulation with the given trapping reaction, save a plot, check it."""
+def finish_solve_plot_and_check(model, filename="my_result.png"):
+    """Finish the model, run it with its trapping reaction, save a plot, check it."""
+    trapped_H = model.species[1] if len(model.species) > 1 else None
+    trapping = model.reactions[0] if model.reactions else None
     if trapped_H is None or trapping is None:
         raise SystemExit("Not yet! Replace every 'None' in the YOUR TURN block and run again.")
     if not isinstance(trapped_H, F.Species):
@@ -72,19 +78,8 @@ def solve_plot_and_check(trapped_H, trapping, filename="my_result.png"):
     if not isinstance(trapping, F.ArrheniusReaction):
         raise SystemExit("Almost there: trapping must be an F.ArrheniusReaction.")
 
-    (x, c_mobile), (_, c_trapped) = _run(_model, mobile_H, trapped_H, trapping)
-
-    # the expected answer, on a separate copy of the model
-    ref_model, ref_volume, ref_mobile = _build_model()
-    ref_model.show_progress_bar = False
-    ref_trapped = F.Species("trapped_H", mobile=False)
-    ref_empty = F.ImplicitSpecies(n=TRAP_DENSITY, others=[ref_trapped])
-    ref_reaction = F.ArrheniusReaction(
-        reactant=[ref_mobile, ref_empty], product=[ref_trapped], volume=ref_volume, **RATES
-    )
-    (x_ref, ref_c_mobile), (_, ref_c_trapped) = _run(
-        ref_model, ref_mobile, ref_trapped, ref_reaction
-    )
+    (x, c_mobile), (_, c_trapped) = _finish_and_run(model)
+    (x_ref, ref_c_mobile), (_, ref_c_trapped) = _reference()
 
     _plot(x, c_mobile, c_trapped, x_ref, ref_c_mobile, ref_c_trapped, filename)
 

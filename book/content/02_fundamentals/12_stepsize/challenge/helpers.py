@@ -20,50 +20,52 @@ BIGGEST_STEP = 50  # s
 MOST_STEPS = 100
 
 
+
 def _pulse(t):
     # FESTIM evaluates the source at the END of each time step. The start is excluded so
     # that the step which lands on PULSE_START (and covers the time before it) stays off.
     return 1e20 if PULSE_START < t <= PULSE_END else 0.0
 
 
-def _run(stepsize, show_progress_bar=True):
-    """A wall that receives one short burst of hydrogen; record how much it holds."""
-    model = F.HydrogenTransportProblem()
-    model.show_progress_bar = show_progress_bar
-    model.mesh = F.Mesh1D(np.linspace(0, THICKNESS, 201))
-
-    tungsten = F.Material(D_0=4.1e-7, E_D=0.39)
-    volume = F.VolumeSubdomain1D(id=1, borders=[0, THICKNESS], material=tungsten)
-    left = F.SurfaceSubdomain1D(id=1, x=0)
-    right = F.SurfaceSubdomain1D(id=2, x=THICKNESS)
-    model.subdomains = [volume, left, right]
-
-    hydrogen = F.Species("H")
-    model.species = [hydrogen]
-    model.sources = [F.ParticleSource(value=_pulse, species=hydrogen, volume=volume)]
-    model.boundary_conditions = [
-        F.FixedConcentrationBC(left, value=0, species=hydrogen),
-        F.FixedConcentrationBC(right, value=0, species=hydrogen),
-    ]
-    model.temperature = 600
-
-    inventory = F.TotalVolume(field=hydrogen, volume=volume)
-    model.exports = [inventory]
-    model.settings = F.Settings(atol=1e8, rtol=1e-10, final_time=FINAL_TIME, stepsize=stepsize)
+def _run(model):
+    """Run a finished model and return what its first export (the inventory) recorded."""
+    inventory = model.exports[0]
     model.initialise()
     model.run()
     return np.array(inventory.t), np.array(inventory.data)
 
 
-def solve_plot_and_check(my_stepsize, filename="my_result.png"):
-    """Run the simulation with the given stepsize, save a plot, check it."""
-    if my_stepsize is None:
-        raise SystemExit("Not yet! Replace the 'None' in the YOUR TURN block and run again.")
-    if not isinstance(my_stepsize, F.Stepsize):
-        raise SystemExit("Almost there: my_stepsize must be an F.Stepsize.")
+def _reference(stepsize):
+    """The same model as the challenge script, with the given stepsize."""
+    model = F.HydrogenTransportProblem()
+    model.show_progress_bar = False
+    model.mesh = F.Mesh1D(np.linspace(0, THICKNESS, 201))
+    tungsten = F.Material(D_0=4.1e-7, E_D=0.39)
+    wall = F.VolumeSubdomain1D(id=1, borders=[0, THICKNESS], material=tungsten)
+    left = F.SurfaceSubdomain1D(id=1, x=0)
+    right = F.SurfaceSubdomain1D(id=2, x=THICKNESS)
+    model.subdomains = [wall, left, right]
 
-    t, inventory = _run(my_stepsize)
-    t_fine, inventory_fine = _run(F.Stepsize(1), show_progress_bar=False)
+    hydrogen = F.Species("H")
+    model.species = [hydrogen]
+    model.sources = [F.ParticleSource(value=_pulse, species=hydrogen, volume=wall)]
+    model.boundary_conditions = [
+        F.FixedConcentrationBC(left, value=0, species=hydrogen),
+        F.FixedConcentrationBC(right, value=0, species=hydrogen),
+    ]
+    model.temperature = 600
+    model.exports = [F.TotalVolume(field=hydrogen, volume=wall)]
+    model.settings = F.Settings(atol=1e8, rtol=1e-10, final_time=FINAL_TIME, stepsize=stepsize)
+    return _run(model)
+
+
+def run_plot_and_check(model, filename="my_result.png"):
+    """Run the model with its stepsize, save a plot, check the stepsize."""
+    if model.settings.stepsize is None:
+        raise SystemExit("Not yet! Replace the 'None' in the YOUR TURN block and run again.")
+
+    t, inventory = _run(model)
+    t_fine, inventory_fine = _reference(F.Stepsize(1))
 
     _plot(t, inventory, t_fine, inventory_fine, filename)
 

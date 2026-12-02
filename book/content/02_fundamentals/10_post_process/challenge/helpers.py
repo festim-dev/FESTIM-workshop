@@ -16,53 +16,51 @@ THICKNESS = 0.2e-3  # m
 FINAL_TIME = 400  # s
 
 
-def _build_model():
-    model = F.HydrogenTransportProblem()
-    model.mesh = F.Mesh1D(np.linspace(0, THICKNESS, 201))
 
+def _finish_and_run(model):
+    """Add the part of the script covered in the next chapter (the settings), then run it."""
+    model.settings = F.Settings(
+        atol=1e8, rtol=1e-10, final_time=FINAL_TIME, stepsize=F.Stepsize(2)
+    )
+    model.initialise()
+    model.run()
+    return [(np.array(export.t), np.array(export.data)) for export in model.exports]
+
+
+def _reference():
+    """The expected answer, on a separate model built like the challenge script."""
+    model = F.HydrogenTransportProblem()
+    model.show_progress_bar = False
+    model.mesh = F.Mesh1D(np.linspace(0, THICKNESS, 201))
     tungsten = F.Material(D_0=4.1e-7, E_D=0.39)
-    volume = F.VolumeSubdomain1D(id=1, borders=[0, THICKNESS], material=tungsten)
-    front = F.SurfaceSubdomain1D(id=1, x=0)
-    back = F.SurfaceSubdomain1D(id=2, x=THICKNESS)
-    model.subdomains = [volume, front, back]
+    wall = F.VolumeSubdomain1D(id=1, borders=[0, THICKNESS], material=tungsten)
+    left = F.SurfaceSubdomain1D(id=1, x=0)
+    right = F.SurfaceSubdomain1D(id=2, x=THICKNESS)
+    model.subdomains = [wall, left, right]
 
     hydrogen = F.Species("H")
     model.species = [hydrogen]
     model.boundary_conditions = [
-        F.FixedConcentrationBC(front, value=1e20, species=hydrogen),
-        F.FixedConcentrationBC(back, value=0, species=hydrogen),
+        F.FixedConcentrationBC(left, value=1e20, species=hydrogen),
+        F.FixedConcentrationBC(right, value=0, species=hydrogen),
     ]
     model.temperature = 600
-    model.settings = F.Settings(
-        atol=1e8, rtol=1e-10, final_time=FINAL_TIME, stepsize=F.Stepsize(2)
-    )
-    return model, volume, front, back, hydrogen
+    model.exports = [
+        F.TotalVolume(field=hydrogen, volume=wall),
+        F.SurfaceFlux(field=hydrogen, surface=right),
+    ]
+    return _finish_and_run(model)
 
 
-def _run(model, exports):
-    model.exports = exports
-    model.initialise()
-    model.run()
-    return [(np.array(export.t), np.array(export.data)) for export in exports]
-
-
-# The objects the challenge script needs to write its exports
-_model, wall, front_surface, back_surface, H = _build_model()
-
-
-def solve_plot_and_check(inventory, permeation_flux, filename="my_result.png"):
-    """Run the simulation with the two given exports, save a plot, check them."""
-    if inventory is None or permeation_flux is None:
+def finish_solve_plot_and_check(model, filename="my_result.png"):
+    """Finish the model, run it with its two exports, save a plot, check them."""
+    exports = model.exports
+    if exports is None or len(exports) != 2 or any(export is None for export in exports):
         raise SystemExit("Not yet! Replace every 'None' in the YOUR TURN block and run again.")
+    inventory, permeation_flux = exports
 
-    (t_inv, inv), (t_flux, flux) = _run(_model, [inventory, permeation_flux])
-
-    ref_model, ref_volume, _, ref_back, ref_H = _build_model()
-    ref_model.show_progress_bar = False
-    (ref_t, ref_inv), (_, ref_flux) = _run(
-        ref_model,
-        [F.TotalVolume(field=ref_H, volume=ref_volume), F.SurfaceFlux(field=ref_H, surface=ref_back)],
-    )
+    (t_inv, inv), (t_flux, flux) = _finish_and_run(model)
+    (ref_t, ref_inv), (_, ref_flux) = _reference()
 
     _plot(t_inv, inv, t_flux, flux, ref_t, ref_inv, ref_flux, filename)
 

@@ -21,16 +21,20 @@ TUNGSTEN = (4.1e-7, 0.39)
 COPPER = (6.6e-7, 0.39)
 
 
-def solve_plot_and_check(tungsten_layer, copper_layer, filename="my_result.png"):
-    """Run a steady-state diffusion through the two layers, save a plot, check the answer."""
-    if tungsten_layer is None or copper_layer is None:
+def finish_solve_plot_and_check(model, filename="my_result.png"):
+    """Add what later chapters cover, run a steady-state diffusion, plot and check."""
+    volumes = [s for s in model.subdomains if not isinstance(s, F.SurfaceSubdomain)]
+    if any(v is None for v in volumes):
         raise SystemExit("Not yet! Replace every 'None' in the YOUR TURN block and run again.")
-    for layer in (tungsten_layer, copper_layer):
+    if len(volumes) != 2:
+        raise SystemExit("Almost there: my_model.subdomains should hold two volume subdomains.")
+    for layer in volumes:
         if not isinstance(layer, F.VolumeSubdomain1D):
             raise SystemExit(
                 "Almost there: this is a 1D problem, so each layer must be an "
                 f"F.VolumeSubdomain1D (you gave a {type(layer).__name__})."
             )
+    tungsten_layer, copper_layer = volumes
     expected_borders = {"tungsten": (0, INTERFACE), "copper": (INTERFACE, THICKNESS)}
     for name, layer in (("tungsten", tungsten_layer), ("copper", copper_layer)):
         borders = sorted(layer.borders)
@@ -42,7 +46,7 @@ def solve_plot_and_check(tungsten_layer, copper_layer, filename="my_result.png")
     if tungsten_layer.id == copper_layer.id:
         raise SystemExit("Almost there: the two volume subdomains need different ids.")
 
-    x, c = _solve(tungsten_layer, copper_layer)
+    x, c = _solve(model)
     c_interface = np.interp(INTERFACE, x, c)
     c_expected = _expected_interface_concentration()
     _plot(x, c, c_expected, filename)
@@ -59,18 +63,9 @@ def solve_plot_and_check(tungsten_layer, copper_layer, filename="my_result.png")
         print("  - tungsten is on the left (0 to 0.5 mm) and positions are in metres")
 
 
-def _solve(tungsten_layer, copper_layer):
-    model = F.HydrogenTransportProblem()
-    # the interface is a mesh vertex so that every cell is entirely in one material
-    model.mesh = F.Mesh1D(
-        np.concatenate(
-            [np.linspace(0, INTERFACE, 100), np.linspace(INTERFACE, THICKNESS, 300)[1:]]
-        )
-    )
-
-    left = F.SurfaceSubdomain1D(id=101, x=0)
-    right = F.SurfaceSubdomain1D(id=102, x=THICKNESS)
-    model.subdomains = [tungsten_layer, copper_layer, left, right]
+def _solve(model):
+    surfaces = [s for s in model.subdomains if isinstance(s, F.SurfaceSubdomain1D)]
+    left, right = sorted(surfaces, key=lambda s: s.x)
 
     H = F.Species("H")
     model.species = [H]

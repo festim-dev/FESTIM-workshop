@@ -18,55 +18,54 @@ Q_STAR = 0.2  # eV
 VOLTAGE = 0.1  # V
 
 
-def potential(x):
+
+def _potential(x):
     """Electric potential in the wall: 0.1 V on the left, falling to 0 V on the right."""
     return VOLTAGE * (1 - x[0] / THICKNESS)
 
 
-def _build_model():
-    model = F.HydrogenTransportProblem()
-    model.mesh = F.Mesh1D(np.linspace(0, THICKNESS, 201))
-    material = F.Material(D_0=1e-7, E_D=0.2)
-    volume = F.VolumeSubdomain1D(id=1, borders=[0, THICKNESS], material=material)
-    model.subdomains = [volume]  # no surfaces: nothing can get in or out
-
-    hydrogen = F.Species("H")
-    model.species = [hydrogen]
-    model.temperature = lambda x: T_COLD + (T_HOT - T_COLD) * x[0] / THICKNESS
-    model.initial_conditions = [F.InitialConcentration(value=1.0, species=hydrogen, volume=volume)]
-    model.settings = F.Settings(atol=1e-12, rtol=1e-10, final_time=5000)
-    model.settings.stepsize = F.Stepsize(50, growth_factor=1.2, target_nb_iterations=4)
-    return model, volume, hydrogen
-
-
-def _run(model, hydrogen):
-    model.initialise()
-    model.run()
-    solution = hydrogen.post_processing_solution
+def _profile(species):
+    solution = species.post_processing_solution
     x = solution.function_space.mesh.geometry.x[:, 0]
     order = np.argsort(x)
     return x[order], solution.x.array[order]
 
 
+def _finish_and_run(model):
+    """Add the parts of the script covered in later chapters, then run it."""
+    model.settings = F.Settings(atol=1e-12, rtol=1e-10, final_time=5000)
+    model.settings.stepsize = F.Stepsize(50, growth_factor=1.2, target_nb_iterations=4)
+    model.initialise()
+    model.run()
+    return _profile(model.species[0])
+
+
 def _reference(with_electric_field):
-    model, volume, hydrogen = _build_model()
+    """The expected answer, on a separate model built like the challenge script."""
+    model = F.HydrogenTransportProblem()
     model.show_progress_bar = False
-    model.drift_terms = [F.SoretTerm(species=hydrogen, Q_star=Q_STAR, subdomain=volume)]
+    model.mesh = F.Mesh1D(np.linspace(0, THICKNESS, 201))
+    material = F.Material(D_0=1e-7, E_D=0.2)
+    wall = F.VolumeSubdomain1D(id=1, borders=[0, THICKNESS], material=material)
+    model.subdomains = [wall]
+
+    hydrogen = F.Species("H")
+    model.species = [hydrogen]
+    model.initial_conditions = [F.InitialConcentration(value=1.0, species=hydrogen, volume=wall)]
+    model.temperature = lambda x: T_COLD + (T_HOT - T_COLD) * x[0] / THICKNESS
+    model.drift_terms = [F.SoretTerm(species=hydrogen, Q_star=Q_STAR, subdomain=wall)]
     if with_electric_field:
         model.drift_terms.append(
             F.ElectromigrationTerm(
-                species=hydrogen, charge=1, potential=potential, subdomain=volume
+                species=hydrogen, charge=1, potential=_potential, subdomain=wall
             )
         )
-    return _run(model, hydrogen)
+    return _finish_and_run(model)
 
 
-# The objects the challenge script needs to write its drift terms
-_model, wall, H = _build_model()
-
-
-def solve_plot_and_check(drift_terms, filename="my_result.png"):
-    """Run the simulation with the given drift terms, save a plot, check it."""
+def finish_solve_plot_and_check(model, filename="my_result.png"):
+    """Finish the model, run it with its drift terms, save a plot, check it."""
+    drift_terms = model.drift_terms
     if drift_terms is None:
         raise SystemExit("Not yet! Replace the 'None' in the YOUR TURN block and run again.")
     if not isinstance(drift_terms, (list, tuple)):
@@ -74,8 +73,7 @@ def solve_plot_and_check(drift_terms, filename="my_result.png"):
             "Almost there: drift_terms must be a list, like [first_term, second_term]."
         )
 
-    _model.drift_terms = list(drift_terms)
-    x, c = _run(_model, H)
+    x, c = _finish_and_run(model)
     x_soret, c_soret = _reference(with_electric_field=False)
     x_ref, c_ref = _reference(with_electric_field=True)
 

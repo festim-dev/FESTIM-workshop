@@ -12,6 +12,9 @@ Your task: build a 1D mesh of the pipe wall (from r = 1e-3 m to r = 5e-3 m) that
   * has no more than 500 vertices in total
   * knows it is a pipe, not a flat slab
 
+Every FESTIM script starts the same way: create a model, then give it a mesh.
+The parts of the script you have not met yet are added for you at the end.
+
 How to run:  python challenge.py        (or press the Run button in VS Code)
 Then click on  my_result.png  in this folder to see your mesh.
 
@@ -21,10 +24,17 @@ One possible answer is in solution.py.
 
 import festim as F
 import numpy as np
-from helpers import plot_and_check
+from helpers import finish_solve_plot_and_check
 
+my_model = F.HydrogenTransportProblem()
+
+# ---- Mesh (this chapter) ------------------------------------------------
 # ------------------------------- YOUR TURN -------------------------------
 my_mesh = None
 # -------------------------------------------------------------------------
+my_model.mesh = my_mesh
 
-plot_and_check(my_mesh)
+# ---- The rest of the script (later chapters) ----------------------------
+# The material, the subdomains, the species, the boundary conditions, the temperature
+# and the settings are added for you, then the model is run, plotted and checked.
+finish_solve_plot_and_check(my_model)

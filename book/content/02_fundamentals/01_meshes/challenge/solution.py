@@ -8,8 +8,11 @@ Running it writes expected_result.png, the plot that is saved next to this file.
 
 import festim as F
 import numpy as np
-from helpers import plot_and_check
+from helpers import finish_solve_plot_and_check
 
+my_model = F.HydrogenTransportProblem()
+
+# ---- Mesh (this chapter) ------------------------------------------------
 # A fine region for the first 10 microns, then a coarse region for the rest.
 # The coarse part skips its first point so that r = 1.01e-3 does not appear twice.
 vertices = np.concatenate(
@@ -21,5 +24,9 @@ vertices = np.concatenate(
 
 # "cylindrical" tells FESTIM that the coordinate is a radius.
 my_mesh = F.Mesh1D(vertices=vertices, coordinate_system="cylindrical")
+my_model.mesh = my_mesh
 
-plot_and_check(my_mesh, filename="expected_result.png")
+# ---- The rest of the script (later chapters) ----------------------------
+# The material, the subdomains, the species, the boundary conditions, the temperature
+# and the settings are added for you, then the model is run, plotted and checked.
+finish_solve_plot_and_check(my_model, filename="expected_result.png")

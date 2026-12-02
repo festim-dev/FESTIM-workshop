@@ -19,36 +19,41 @@ ATOL = 1e8
 RTOL = 1e-10
 
 
-def _run(settings, show_progress_bar=True):
-    """Hydrogen is pushed into the front of a wall; record what comes out of the back."""
-    model = F.HydrogenTransportProblem()
-    model.show_progress_bar = show_progress_bar
-    model.mesh = F.Mesh1D(np.linspace(0, THICKNESS, 201))
 
-    tungsten = F.Material(D_0=4.1e-7, E_D=0.39)
-    volume = F.VolumeSubdomain1D(id=1, borders=[0, THICKNESS], material=tungsten)
-    front = F.SurfaceSubdomain1D(id=1, x=0)
-    back = F.SurfaceSubdomain1D(id=2, x=THICKNESS)
-    model.subdomains = [volume, front, back]
-
-    hydrogen = F.Species("H")
-    model.species = [hydrogen]
-    model.boundary_conditions = [
-        F.FixedConcentrationBC(front, value=1e20, species=hydrogen),
-        F.FixedConcentrationBC(back, value=0, species=hydrogen),
-    ]
-    model.temperature = 600
-
-    flux = F.SurfaceFlux(field=hydrogen, surface=back)
-    model.exports = [flux]
-    model.settings = settings
+def _run(model):
+    """Run a finished model and return what its detector (the first export) recorded."""
+    flux = model.exports[0]
     model.initialise()
     model.run()
     return np.array(flux.t), np.array(flux.data)
 
 
-def solve_plot_and_check(my_settings, filename="my_result.png"):
-    """Run the simulation with the given settings, save a plot, check them."""
+def _reference(settings):
+    """The same model as the challenge script, with the given settings."""
+    model = F.HydrogenTransportProblem()
+    model.show_progress_bar = False
+    model.mesh = F.Mesh1D(np.linspace(0, THICKNESS, 201))
+    tungsten = F.Material(D_0=4.1e-7, E_D=0.39)
+    wall = F.VolumeSubdomain1D(id=1, borders=[0, THICKNESS], material=tungsten)
+    left = F.SurfaceSubdomain1D(id=1, x=0)
+    right = F.SurfaceSubdomain1D(id=2, x=THICKNESS)
+    model.subdomains = [wall, left, right]
+
+    hydrogen = F.Species("H")
+    model.species = [hydrogen]
+    model.boundary_conditions = [
+        F.FixedConcentrationBC(left, value=1e20, species=hydrogen),
+        F.FixedConcentrationBC(right, value=0, species=hydrogen),
+    ]
+    model.temperature = 600
+    model.exports = [F.SurfaceFlux(field=hydrogen, surface=right)]
+    model.settings = settings
+    return _run(model)
+
+
+def run_plot_and_check(model, filename="my_result.png"):
+    """Run the model with its settings, save a plot, check the settings."""
+    my_settings = model.settings
     if my_settings is None:
         raise SystemExit("Not yet! Replace the 'None' in the YOUR TURN block and run again.")
     if not isinstance(my_settings, F.Settings):
@@ -64,12 +69,11 @@ def solve_plot_and_check(my_settings, filename="my_result.png"):
             "does the detector take a reading?"
         )
 
-    t, flux = _run(my_settings)
-    t_ref, flux_ref = _run(
-        F.Settings(atol=ATOL, rtol=RTOL, final_time=FINAL_TIME, stepsize=STEPSIZE),
-        show_progress_bar=False,
+    t, flux = _run(model)
+    t_ref, flux_ref = _reference(
+        F.Settings(atol=ATOL, rtol=RTOL, final_time=FINAL_TIME, stepsize=STEPSIZE)
     )
-    steady = _run(F.Settings(atol=ATOL, rtol=RTOL, transient=False), show_progress_bar=False)[1][-1]
+    steady = _reference(F.Settings(atol=ATOL, rtol=RTOL, transient=False))[1][-1]
 
     _plot(t, flux, t_ref, flux_ref, steady, filename)
 

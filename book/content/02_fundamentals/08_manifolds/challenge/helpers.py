@@ -20,65 +20,74 @@ D_CRACK = 5e-2  # m2/s
 K_EXCHANGE = 1e-1  # m/s, how easily hydrogen hops between the crack and the metal
 
 
-def _run(crack=None, show_progress_bar=True):
-    """Hydrogen crosses a square block of metal from left to right, with or without a crack."""
-    mesh = dolfinx.mesh.create_unit_square(MPI.COMM_WORLD, 60, 60)
-    bulk = F.VolumeSubdomain(
+
+def _build(crack=None):
+    """The model as the challenge script leaves it (without a crack if none is given)."""
+    model = F.HydrogenTransportProblemDiscontinuous()
+    model.show_progress_bar = False
+    model.mesh = F.Mesh(dolfinx.mesh.create_unit_square(MPI.COMM_WORLD, 60, 60))
+    block = F.VolumeSubdomain(
         id=1,
         material=F.Material(D_0=D_BULK, E_D=0.0),
         locator=lambda x: np.full_like(x[0], True, dtype=bool),
     )
     left = F.SurfaceSubdomain(id=3, locator=lambda x: np.isclose(x[0], 0.0))
     right = F.SurfaceSubdomain(id=4, locator=lambda x: np.isclose(x[0], 1.0))
-    H_bulk = F.Species("H_bulk", subdomains=[bulk])
-
-    subdomains = [bulk, left, right]
-    species = [H_bulk]
-    sources = []
-    boundary_conditions = [
-        F.FixedConcentrationBC(subdomain=left, value=1.0, species=H_bulk),
-        F.FixedConcentrationBC(subdomain=right, value=0.0, species=H_bulk),
+    H_metal = F.Species("H_metal", subdomains=[block])
+    if crack is None:
+        model.subdomains = [block, left, right]
+        model.species = [H_metal]
+    else:
+        model.subdomains = [block, crack, left, right]
+        model.species = [H_metal, F.Species("H_crack", subdomains=[crack])]
+    model.boundary_conditions = [
+        F.FixedConcentrationBC(subdomain=left, value=1.0, species=H_metal),
+        F.FixedConcentrationBC(subdomain=right, value=0.0, species=H_metal),
     ]
-    flux_out = F.SurfaceFlux(field=H_bulk, surface=right)
+    return model
 
-    if crack is not None:
-        H_crack = F.Species("H_crack", subdomains=[crack])
+
+def _finish_and_run(model):
+    """Add the parts of the script that the challenge leaves out, then run it.
+
+    These are the exchange of hydrogen between the crack and the metal, the mouth of the
+    crack (where hydrogen enters it), the temperature and the settings.
+    """
+    block = next(s for s in model.subdomains if isinstance(s, F.VolumeSubdomain) and s.id == 1)
+    right = next(s for s in model.subdomains if isinstance(s, F.SurfaceSubdomain) and s.id == 4)
+    H_metal = model.species[0]
+
+    if len(model.species) > 1:
+        H_crack = model.species[1]
+        crack = H_crack.subdomains[0]
         crack_mouth = F.SurfaceSubdomain(id=5, dim=0, locator=lambda x: np.isclose(x[0], 0.0))
-        mapping = {"c_bulk": H_bulk, "c_crack": H_crack}
-        subdomains += [crack, crack_mouth]
-        species.append(H_crack)
-        sources.append(
+        mapping = {"c_bulk": H_metal, "c_crack": H_crack}
+        model.subdomains = list(model.subdomains) + [crack_mouth]
+        model.sources = [
             F.ParticleSource(
                 volume=crack,
                 species=H_crack,
                 value=lambda c_bulk, c_crack: K_EXCHANGE * (c_bulk - c_crack),
                 species_dependent_value=mapping,
             )
-        )
-        boundary_conditions += [
+        ]
+        model.boundary_conditions = list(model.boundary_conditions) + [
             F.ParticleFluxBC(
                 subdomain=crack,
-                species=H_bulk,
+                species=H_metal,
                 value=lambda c_bulk, c_crack: -K_EXCHANGE * (c_bulk - c_crack),
                 species_dependent_value=mapping,
             ),
             F.FixedConcentrationBC(subdomain=crack_mouth, value=1.0, species=H_crack),
         ]
 
-    model = F.HydrogenTransportProblemDiscontinuous(
-        mesh=F.Mesh(mesh),
-        subdomains=subdomains,
-        species=species,
-        sources=sources,
-        boundary_conditions=boundary_conditions,
-        exports=[flux_out],
-        temperature=500,
-        settings=F.Settings(atol=1e-12, rtol=1e-10, transient=False),
-    )
-    model.show_progress_bar = show_progress_bar
+    flux_out = F.SurfaceFlux(field=H_metal, surface=right)
+    model.exports = [flux_out]
+    model.temperature = 500
+    model.settings = F.Settings(atol=1e-12, rtol=1e-10, transient=False)
     model.initialise()
     model.run()
-    return H_bulk.subdomain_to_post_processing_solution[bulk], abs(flux_out.data[-1])
+    return H_metal.subdomain_to_post_processing_solution[block], abs(flux_out.data[-1])
 
 
 def _reference_crack():
@@ -112,17 +121,18 @@ def _early_problems(crack):
     return None
 
 
-def solve_plot_and_check(crack, filename="my_result.png"):
-    """Run the simulation with and without the crack, save a plot, check the answer."""
+def finish_solve_plot_and_check(model, filename="my_result.png"):
+    """Finish the model, run it with and without the crack, save a plot, check the answer."""
+    crack = model.species[1].subdomains[0]
     if crack is None:
         raise SystemExit("Not yet! Replace the 'None' in the YOUR TURN block and run again.")
     problem = _early_problems(crack)
     if problem:
         raise SystemExit(f"Almost there: {problem}.")
 
-    c_plain, flux_plain = _run(show_progress_bar=False)
-    c_crack, flux_crack = _run(crack)
-    _, flux_ref = _run(_reference_crack(), show_progress_bar=False)
+    c_plain, flux_plain = _finish_and_run(_build())
+    c_crack, flux_crack = _finish_and_run(model)
+    _, flux_ref = _finish_and_run(_build(_reference_crack()))
 
     _plot(c_plain, c_crack, flux_plain, flux_crack, filename)
 

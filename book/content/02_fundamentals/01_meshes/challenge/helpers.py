@@ -19,22 +19,26 @@ MIN_FINE_VERTICES = 100
 MAX_VERTICES = 500
 
 
-def plot_and_check(mesh, filename="my_result.png"):
-    """Solve a diffusion problem on the mesh, save a picture, and check the mesh."""
+
+def finish_solve_plot_and_check(model, filename="my_result.png"):
+    """Finish the model around its mesh, solve it, save a picture, and check the mesh."""
+    mesh = model.mesh
     if mesh is None:
         raise SystemExit("Not yet! Replace the 'None' in the YOUR TURN block and run again.")
+    if not isinstance(mesh, F.Mesh1D):
+        raise SystemExit("Almost there: my_mesh must be an F.Mesh1D.")
 
     r = np.sort(np.asarray(mesh.vertices))
-    r_solution, c_solution = _solve(mesh, r)
+    r_solution, c_solution = _finish_and_solve(model, r)
     _plot(r, r_solution, c_solution, filename)
     _check(mesh, r)
 
 
-def _solve(mesh, r):
-    """Steady-state diffusion through the wall: c = 1 inside, c = 0 outside."""
-    model = F.HydrogenTransportProblem()
-    model.mesh = mesh
+def _finish_and_solve(model, r):
+    """Add the parts of the script covered in later chapters, then run it.
 
+    Steady-state diffusion through the wall: c = 1 inside, c = 0 outside.
+    """
     material = F.Material(D_0=1, E_D=0)
     wall = F.VolumeSubdomain1D(id=1, borders=[r[0], r[-1]], material=material)
     inner = F.SurfaceSubdomain1D(id=1, x=r[0])

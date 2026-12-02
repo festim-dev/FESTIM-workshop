@@ -1,6 +1,7 @@
 name: Test challenges
 
-# Runs the solution of every Fundamentals challenge (book/content/02_fundamentals/**/challenge*/)
+# Runs the solution of every challenge (book/content/02_fundamentals/**/challenge/ and
+# book/content/04_applications/challenges/*/)
 # and checks that the untouched challenge scripts fail with their friendly message.
 #
 # Uses the prebuilt workshop image rather than solving the conda environment: it is the same

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every Fundamentals challenge the way a learner would and checks that
+# Runs every challenge (Fundamentals and Applications) the way a learner would and checks that
 #   - solution.py runs and is accepted by the challenge's own checker ("Well done"),
 #   - the untouched challenge.py stops with the friendly "Not yet" message, not a traceback.
 # Usage (from the repo root, inside the workshop environment):
@@ -33,7 +33,7 @@ while IFS= read -r challenge; do
     else
         echo "ok: challenge.py stops with the friendly message"
     fi
-done < <(find book/content/02_fundamentals -name challenge.py -not -path '*/_build/*' | sort)
+done < <(find book/content/02_fundamentals book/content/04_applications/challenges -name challenge.py -not -path '*/_build/*' | sort)
 
 echo
 echo "$count challenges checked, $failures failures"

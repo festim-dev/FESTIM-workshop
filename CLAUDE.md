@@ -121,5 +121,3 @@ There are no plain prose `.md` files — every `.md` under `book/content/` is a 
   reference is a build warning.
 - `.bp`, `.h5`/`.xdmf`, `.msh` files committed next to notebooks are simulation outputs / meshes that
   cells read or write — don't assume they're stale artifacts before checking the notebook that uses them.
-- Note: `.github/workflows/test_notebooks.yml` still targets an old flat `tasks/` directory that no
-  longer exists (content moved under `book/content/04_applications/`); that workflow is stale.

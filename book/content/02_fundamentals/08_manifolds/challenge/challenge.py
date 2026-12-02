@@ -58,13 +58,13 @@ crack = None
 # -------------------------------------------------------------------------
 my_model.subdomains = [block, crack, left_surface, right_surface]
 
-# ---- Species (chapter 4) ------------------------------------------------
+# ---- Species (chapter 3) ------------------------------------------------
 # one species for the hydrogen in the metal, one for the hydrogen in the crack
 H_metal = F.Species("H_metal", subdomains=[block])
 H_crack = F.Species("H_crack", subdomains=[crack])
 my_model.species = [H_metal, H_crack]
 
-# ---- Boundary conditions (chapter 3) ------------------------------------
+# ---- Boundary conditions (chapter 4) ------------------------------------
 my_model.boundary_conditions = [
     F.FixedConcentrationBC(subdomain=left_surface, value=1, species=H_metal),
     F.FixedConcentrationBC(subdomain=right_surface, value=0, species=H_metal),

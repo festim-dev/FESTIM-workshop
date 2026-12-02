@@ -1,5 +1,5 @@
 """
-CHALLENGE 4 - Species and reactions
+CHALLENGE 3 - Species and reactions
 ===================================
 
 Hydrogen diffuses into a tungsten wall that contains defects. A defect is a trap: a
@@ -19,8 +19,8 @@ Your task: give the model its species and this trap. You need
   4. the reaction between them.
 
 The wall the hydrogen lives in (wall) is already written out in the script below,
-ready for you to use. The temperature and the settings, which you have not met yet,
-are added for you at the end.
+ready for you to use. The boundary conditions, the temperature and the settings,
+which you have not met yet, are added for you at the end.
 
 How to run:  python challenge.py        (or press the Run button in VS Code)
 Then click on  my_result.png  in this folder to see the result.
@@ -59,13 +59,7 @@ trapping = None
 my_model.species = [mobile_H, trapped_H]
 my_model.reactions = [trapping]
 
-# ---- Boundary conditions (chapter 3) ------------------------------------
-my_model.boundary_conditions = [
-    F.FixedConcentrationBC(subdomain=left_surface, value=1e21, species=mobile_H),
-    F.FixedConcentrationBC(subdomain=right_surface, value=0, species=mobile_H),
-]
-
 # ---- The rest of the script (later chapters) ----------------------------
-# The temperature and the settings are added for you, then the model is run, plotted
-# and checked.
+# The boundary conditions (hydrogen comes in through the left surface), the temperature
+# and the settings are added for you, then the model is run, plotted and checked.
 finish_solve_plot_and_check(my_model)

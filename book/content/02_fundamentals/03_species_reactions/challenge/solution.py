@@ -1,5 +1,5 @@
 """
-SOLUTION 4 - Species and reactions
+SOLUTION 3 - Species and reactions
 ==================================
 
 One possible answer to challenge.py.
@@ -45,13 +45,7 @@ trapping = F.ArrheniusReaction(
 my_model.species = [mobile_H, trapped_H]
 my_model.reactions = [trapping]
 
-# ---- Boundary conditions (chapter 3) ------------------------------------
-my_model.boundary_conditions = [
-    F.FixedConcentrationBC(subdomain=left_surface, value=1e21, species=mobile_H),
-    F.FixedConcentrationBC(subdomain=right_surface, value=0, species=mobile_H),
-]
-
 # ---- The rest of the script (later chapters) ----------------------------
-# The temperature and the settings are added for you, then the model is run, plotted
-# and checked.
+# The boundary conditions (hydrogen comes in through the left surface), the temperature
+# and the settings are added for you, then the model is run, plotted and checked.
 finish_solve_plot_and_check(my_model, filename="expected_result.png")

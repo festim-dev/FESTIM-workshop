@@ -20,7 +20,7 @@ material = F.Material(D_0=1e-7, E_D=0.2)
 wall = F.VolumeSubdomain1D(id=1, borders=[0, 1e-3], material=material)
 my_model.subdomains = [wall]  # no surfaces: nothing can get in or out
 
-# ---- Species (chapter 4) ------------------------------------------------
+# ---- Species (chapter 3) ------------------------------------------------
 H = F.Species("H")
 my_model.species = [H]
 

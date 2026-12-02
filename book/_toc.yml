@@ -26,21 +26,21 @@ parts:
       - file: content/02_fundamentals/02_material/02_material_htm
       - file: content/02_fundamentals/02_material/03_material_advanced
 
-    - file: content/02_fundamentals/03_boundary_conditions/00_index
+    - file: content/02_fundamentals/03_species_reactions/00_index
       sections:
-      - file: content/02_fundamentals/03_boundary_conditions/01_bc_intro
-      - file: content/02_fundamentals/03_boundary_conditions/02_h_transport_basic
-      - file: content/02_fundamentals/03_boundary_conditions/03_h_transport_advanced
-      - file: content/02_fundamentals/03_boundary_conditions/04_examples
-      - file: content/02_fundamentals/03_boundary_conditions/05_heat_transfer
-
-    - file: content/02_fundamentals/04_species_reactions/00_index
-      sections:
-      - file: content/02_fundamentals/04_species_reactions/01_species
-      - file: content/02_fundamentals/04_species_reactions/02_reactions
-      - file: content/02_fundamentals/04_species_reactions/03_surface_reactions
-      - file: content/02_fundamentals/04_species_reactions/04_generic_reactions
+      - file: content/02_fundamentals/03_species_reactions/01_species
+      - file: content/02_fundamentals/03_species_reactions/02_reactions
+      - file: content/02_fundamentals/03_species_reactions/03_surface_reactions
+      - file: content/02_fundamentals/03_species_reactions/04_generic_reactions
     
+    - file: content/02_fundamentals/04_boundary_conditions/00_index
+      sections:
+      - file: content/02_fundamentals/04_boundary_conditions/01_bc_intro
+      - file: content/02_fundamentals/04_boundary_conditions/02_h_transport_basic
+      - file: content/02_fundamentals/04_boundary_conditions/03_h_transport_advanced
+      - file: content/02_fundamentals/04_boundary_conditions/04_examples
+      - file: content/02_fundamentals/04_boundary_conditions/05_heat_transfer
+
     - file: content/02_fundamentals/05_initial_conditions/00_index
       sections:
       - file: content/02_fundamentals/05_initial_conditions/01_concentration

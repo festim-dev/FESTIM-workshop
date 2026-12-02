@@ -1,5 +1,5 @@
 """
-CHALLENGE 3 - Boundary conditions
+CHALLENGE 4 - Boundary conditions
 =================================
 
 A 0.5 mm tungsten wall faces a plasma on its left side and a vacuum pump on its right.
@@ -37,7 +37,7 @@ left_surface = F.SurfaceSubdomain1D(id=1, x=0)
 right_surface = F.SurfaceSubdomain1D(id=2, x=0.5e-3)
 my_model.subdomains = [wall, left_surface, right_surface]
 
-# ---- Species (more on these in chapter 4) -------------------------------
+# ---- Species (chapter 3) ------------------------------------------------
 H = F.Species("H")
 my_model.species = [H]
 

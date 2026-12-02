@@ -36,12 +36,12 @@ left_surface = F.SurfaceSubdomain1D(id=1, x=0)
 right_surface = F.SurfaceSubdomain1D(id=2, x=1e-3)
 my_model.subdomains = [wall, left_surface, right_surface]
 
-# ---- Species (chapter 4) ------------------------------------------------
+# ---- Species (chapter 3) ------------------------------------------------
 H = F.Species("H")
 D = F.Species("D")
 my_model.species = [H, D]
 
-# ---- Boundary conditions (chapter 3) ------------------------------------
+# ---- Boundary conditions (chapter 4) ------------------------------------
 # both surfaces face a vacuum, so both gases leak out of both sides
 my_model.boundary_conditions = [
     F.FixedConcentrationBC(subdomain=left_surface, value=0, species=H),

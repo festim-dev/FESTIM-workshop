@@ -35,7 +35,7 @@ left_surface = F.SurfaceSubdomain1D(id=1, x=0)
 right_surface = F.SurfaceSubdomain1D(id=2, x=10e-6)
 my_model.subdomains = [wall, left_surface, right_surface]
 
-# ---- Species and reactions (chapter 4) ----------------------------------
+# ---- Species and reactions (chapter 3) ----------------------------------
 mobile_H = F.Species("H")
 trapped_H = F.Species("trapped_H", mobile=False)
 empty_traps = F.ImplicitSpecies(n=5e25, others=[trapped_H])
@@ -53,7 +53,7 @@ my_model.reactions = [
     )
 ]
 
-# ---- Boundary conditions (chapter 3) ------------------------------------
+# ---- Boundary conditions (chapter 4) ------------------------------------
 my_model.boundary_conditions = [
     F.FixedConcentrationBC(subdomain=left_surface, value=0, species=mobile_H),
     F.FixedConcentrationBC(subdomain=right_surface, value=0, species=mobile_H),

@@ -22,7 +22,7 @@ left_surface = F.SurfaceSubdomain1D(id=1, x=0)
 wall_surface = F.SurfaceSubdomain1D(id=2, x=1e-3)  # the side facing the chamber
 my_model.subdomains = [wall, left_surface, wall_surface]
 
-# ---- Species (chapter 4) ------------------------------------------------
+# ---- Species (chapter 3) ------------------------------------------------
 H = F.Species("H", subdomains=[wall])
 my_model.species = [H]
 

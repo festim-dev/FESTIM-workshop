@@ -22,11 +22,11 @@ front_surface = F.SurfaceSubdomain1D(id=1, x=0)
 back_surface = F.SurfaceSubdomain1D(id=2, x=0.2e-3)
 my_model.subdomains = [wall, front_surface, back_surface]
 
-# ---- Species (chapter 4) ------------------------------------------------
+# ---- Species (chapter 3) ------------------------------------------------
 H = F.Species("H")
 my_model.species = [H]
 
-# ---- Boundary conditions (chapter 3) ------------------------------------
+# ---- Boundary conditions (chapter 4) ------------------------------------
 my_model.boundary_conditions = [
     F.FixedConcentrationBC(subdomain=front_surface, value=1e20, species=H),
     F.FixedConcentrationBC(subdomain=back_surface, value=0, species=H),

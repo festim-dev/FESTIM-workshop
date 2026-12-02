@@ -45,8 +45,20 @@ def _profile(species):
     return x[order], solution.x.array[order]
 
 
+def _add_boundary_conditions(model):
+    """Hydrogen is held at a fixed concentration on the left surface and at zero on the right."""
+    surfaces = [s for s in model.subdomains if isinstance(s, F.SurfaceSubdomain1D)]
+    left, right = sorted(surfaces, key=lambda s: s.x)
+    mobile = model.species[0]
+    model.boundary_conditions = [
+        F.FixedConcentrationBC(left, value=1e21, species=mobile),
+        F.FixedConcentrationBC(right, value=0, species=mobile),
+    ]
+
+
 def _finish_and_run(model):
     """Add the parts of the script covered in later chapters, then run it."""
+    _add_boundary_conditions(model)
     model.temperature = 500
     model.settings = F.Settings(
         atol=1e10, rtol=1e-10, final_time=FINAL_TIME, stepsize=F.Stepsize(20)
@@ -73,10 +85,6 @@ def _reference():
     model.species = [mobile, trapped]
     model.reactions = [
         F.ArrheniusReaction(reactant=[mobile, empty], product=[trapped], volume=wall, **RATES)
-    ]
-    model.boundary_conditions = [
-        F.FixedConcentrationBC(left, value=1e21, species=mobile),
-        F.FixedConcentrationBC(right, value=0, species=mobile),
     ]
     return _finish_and_run(model)
 

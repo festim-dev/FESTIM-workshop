@@ -1,0 +1,32 @@
+name: Test challenges
+
+# Runs the solution of every Fundamentals challenge (book/content/02_fundamentals/**/challenge*/)
+# and checks that the untouched challenge scripts fail with their friendly message.
+#
+# Uses the prebuilt workshop image rather than solving the conda environment: it is the same
+# image Codespaces and Binder use, so this tests the challenges where learners run them.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  challenges:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/festim-dev/festim-workshop:latest
+      # The image runs as jovyan (uid 1000), which cannot write to the workspace that
+      # GitHub mounts into the container.
+      options: --user root
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run every challenge and its solution
+        run: |
+          export PATH="/srv/conda/envs/notebook/bin:$PATH"
+          python -c "import festim; print('festim', festim.__version__)"
+          bash .github/scripts/test_challenges.sh

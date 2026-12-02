@@ -96,8 +96,9 @@ jupytext --to notebook book/content/02_fundamentals/02_material/01_material_basi
   (`01_getting_started/`, `02_fundamentals/`, `03_misc/`, `04_applications/`), inside it one
   numbered folder per chapter that has sections (`02_fundamentals/01_meshes/`), with the chapter's
   own page as `00_<name>` and its sections numbered in order. Chapters without sections are
-  numbered files in the part folder. **Keep the numbers in sync with `_toc.yml` when adding or
-  reordering pages**, and add a `redirects` entry in `_config.yml` for any page you move.
+  numbered files in the part folder, except in `02_fundamentals/`, where every chapter has a
+  folder (single-page ones as `00_index.md`) because each also holds a `challenge/` folder.
+  **Keep the numbers in sync with `_toc.yml` when adding or reordering pages**, and add a `redirects` entry in `_config.yml` for any page you move.
   Numbers appear in URLs only; titles and the sidebar come from page headings and `_toc.yml`.
 - `03_misc/01_festim_from_scratch/` shows the same physics written in raw dolfinx rather than the
   FESTIM API — useful when explaining what FESTIM does under the hood.

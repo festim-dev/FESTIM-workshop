@@ -305,7 +305,7 @@ tritium and the source on the helium are the same $R$.
 
 The couple of percent on the tritium curve is **time discretisation**, not the reaction. FESTIM steps
 in time with backward Euler, which is first order, so a step of a fortieth of a half-life leaves an
-error of order $\lambda \Delta t$. Halving the step halves it — see [](../12_stepsize.md) for how
+error of order $\lambda \Delta t$. Halving the step halves it — see [](../12_stepsize/00_index.md) for how
 to choose one.
 
 ```{tip}

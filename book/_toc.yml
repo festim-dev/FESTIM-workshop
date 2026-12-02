@@ -76,8 +76,8 @@ parts:
       - file: content/02_fundamentals/10_post_process/03_paraview
       - file: content/02_fundamentals/10_post_process/04_pyvista
 
-    - file: content/02_fundamentals/11_settings
-    - file: content/02_fundamentals/12_stepsize
+    - file: content/02_fundamentals/11_settings/00_index
+    - file: content/02_fundamentals/12_stepsize/00_index
 
   - caption: Misc
     chapters:

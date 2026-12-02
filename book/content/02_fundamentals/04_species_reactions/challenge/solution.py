@@ -23,8 +23,8 @@ right_surface = F.SurfaceSubdomain1D(id=2, x=10e-6)
 my_model.subdomains = [wall, left_surface, right_surface]
 
 # ---- Species and reactions (this chapter) -------------------------------
+# Mobile hydrogen diffuses through the wall.
 mobile_H = F.Species("H")
-my_model.species = [mobile_H]
 
 # Trapped hydrogen does not diffuse.
 trapped_H = F.Species("trapped_H", mobile=False)
@@ -42,7 +42,7 @@ trapping = F.ArrheniusReaction(
     volume=wall,
 )
 
-my_model.species.append(trapped_H)
+my_model.species = [mobile_H, trapped_H]
 my_model.reactions = [trapping]
 
 # ---- Boundary conditions (chapter 3) ------------------------------------

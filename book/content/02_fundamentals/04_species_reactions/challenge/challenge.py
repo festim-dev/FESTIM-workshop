@@ -12,14 +12,15 @@ a trapped atom escapes again.
     trapping rate    k_0     9e-17   m3/s      E_k   0.39  eV
     detrapping rate  p_0     1e13    1/s       E_p   1.2   eV
 
-Your task: add this trap to the model. You need
-  1. a species for the trapped hydrogen (it cannot move),
-  2. the empty traps, which are simply "all the traps minus the full ones",
-  3. the reaction between them.
+Your task: give the model its species and this trap. You need
+  1. a species for the mobile hydrogen,
+  2. a species for the trapped hydrogen (it cannot move),
+  3. the empty traps, which are simply "all the traps minus the full ones",
+  4. the reaction between them.
 
-The mobile hydrogen (mobile_H) and the wall it lives in (wall) are already written
-out in the script below, ready for you to use. The temperature and the settings,
-which you have not met yet, are added for you at the end.
+The wall the hydrogen lives in (wall) is already written out in the script below,
+ready for you to use. The temperature and the settings, which you have not met yet,
+are added for you at the end.
 
 How to run:  python challenge.py        (or press the Run button in VS Code)
 Then click on  my_result.png  in this folder to see the result.
@@ -45,10 +46,9 @@ right_surface = F.SurfaceSubdomain1D(id=2, x=10e-6)
 my_model.subdomains = [wall, left_surface, right_surface]
 
 # ---- Species and reactions (this chapter) -------------------------------
-mobile_H = F.Species("H")
-my_model.species = [mobile_H]
-
 # ------------------------------- YOUR TURN -------------------------------
+mobile_H = None
+
 trapped_H = None
 
 empty_traps = None
@@ -56,7 +56,7 @@ empty_traps = None
 trapping = None
 # -------------------------------------------------------------------------
 
-my_model.species.append(trapped_H)
+my_model.species = [mobile_H, trapped_H]
 my_model.reactions = [trapping]
 
 # ---- Boundary conditions (chapter 3) ------------------------------------

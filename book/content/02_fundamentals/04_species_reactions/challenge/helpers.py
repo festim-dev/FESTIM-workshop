@@ -5,6 +5,8 @@ You do not need to read or change this file to do the challenge.
 
 from pathlib import Path
 
+import sys
+
 import festim as F
 import matplotlib
 import numpy as np
@@ -17,6 +19,23 @@ FINAL_TIME = 2000  # s
 TRAP_DENSITY = 5e25  # traps/m3
 RATES = dict(k_0=9e-17, E_k=0.39, p_0=1e13, E_p=1.2)
 
+
+
+def _friendly_not_yet(exc_type, exc, traceback):
+    """Replace the traceback with a friendly message while the YOUR TURN block is unfinished.
+
+    FESTIM refuses a model whose species are still None, which would otherwise stop the
+    challenge script with a traceback before it reaches the checker.
+    """
+    main = vars(sys.modules["__main__"])
+    names = ("mobile_H", "trapped_H", "empty_traps", "trapping")
+    if any(name in main and main[name] is None for name in names):
+        print("Not yet! Replace every 'None' in the YOUR TURN block and run again.")
+    else:
+        sys.__excepthook__(exc_type, exc, traceback)
+
+
+sys.excepthook = _friendly_not_yet
 
 
 def _profile(species):
@@ -64,12 +83,15 @@ def _reference():
 
 def finish_solve_plot_and_check(model, filename="my_result.png"):
     """Finish the model, run it with its trapping reaction, save a plot, check it."""
-    trapped_H = model.species[1] if len(model.species) > 1 else None
+    mobile_H, trapped_H = model.species
     trapping = model.reactions[0] if model.reactions else None
-    if trapped_H is None or trapping is None:
+    if trapping is None:
         raise SystemExit("Not yet! Replace every 'None' in the YOUR TURN block and run again.")
-    if not isinstance(trapped_H, F.Species):
-        raise SystemExit("Almost there: trapped_H must be an F.Species.")
+    if not mobile_H.mobile:
+        raise SystemExit(
+            "Almost there: the mobile hydrogen is the one that diffuses, so that "
+            "species must be mobile."
+        )
     if trapped_H.mobile:
         raise SystemExit(
             "Almost there: trapped hydrogen is stuck in its trap, so that species "

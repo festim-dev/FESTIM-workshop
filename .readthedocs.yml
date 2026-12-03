@@ -13,10 +13,6 @@ build:
     pre_build:
       # Generate the Sphinx configuration for this Jupyter Book so it builds.
       - "jupyter-book config sphinx book/"
-      # Diagnostic: how many cores the build sees vs. the container's CPU quota (cgroup v2
-      # cpu.max is "<quota> <period>", or "max <period>" for no limit). If the quota is far
-      # below the visible cores, BLAS/OpenMP/torch oversubscribe unless pinned to one thread.
-      - 'echo "nproc=$(nproc) cpu_count=$(python -c "import os; print(os.cpu_count())") cpu.max=$(cat /sys/fs/cgroup/cpu.max 2>/dev/null || echo n/a) cfs_quota_us=$(cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us 2>/dev/null || echo n/a)"'
     build:
       html:
         # Same as RTD's default Sphinx command, but under xvfb-run so the executed notebooks have
@@ -25,9 +21,7 @@ build:
         # pyvista 0.48). Matches the Codespaces setup, which runs Xvfb on :99.
         # The timeout makes a hang fail the build with a clear exit code, instead of RTD's 30-min limit
         # killing it with no output (which happened on several PR builds; the cause was not found).
-        # One thread per library (as in the root `start` script for Binder): the notebook kernels
-        # inherit these, so BLAS/OpenMP/torch do not start one thread per host core.
-        - cd book && export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 && timeout --kill-after=30 1200 xvfb-run -a -s "-screen 0 1920x1080x24" python -m sphinx -T -W --keep-going -b html -d _build/doctrees -D language=en . $READTHEDOCS_OUTPUT/html
+        - cd book && timeout --kill-after=30 1200 xvfb-run -a -s "-screen 0 1920x1080x24" python -m sphinx -T -W --keep-going -b html -d _build/doctrees -D language=en . $READTHEDOCS_OUTPUT/html
 
 conda:
   environment: environment.yml

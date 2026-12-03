@@ -320,7 +320,7 @@ Boundary conditions on the boundary of a manifold are limited to
 
 A reaction runs on a manifold like on any other volume subdomain: give it `volume=gamma` and species
 that live there. Trapping is written as a reaction against {py:class}`festim.ImplicitSpecies` empty
-sites, exactly as in [](../04_species_reactions/02_reactions.ipynb):
+sites, exactly as in [](../03_species_reactions/02_reactions.ipynb):
 
 ```{code-cell} ipython3
 gb = parts_gb["gb"]

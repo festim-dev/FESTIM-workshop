@@ -138,3 +138,14 @@ dmypy.json
 !apt.txt
 *.csv
 *.bp
+# Challenge scripts: the plot a learner produces by running challenge.py (expected_result.png is committed)
+my_result.png
+my_*.png
+my_*.gif
+# Application challenges: the small data files they read are committed
+!book/content/04_applications/challenges/**/*.csv
+!book/content/04_applications/challenges/**/*.msh
+!book/content/04_applications/challenges/**/*.bp/
+!book/content/04_applications/challenges/**/*.bp/**
+# ...and what regenerating the ARC challenge data leaves behind
+book/content/04_applications/challenges/04_arc_blanket/data_generation/build/

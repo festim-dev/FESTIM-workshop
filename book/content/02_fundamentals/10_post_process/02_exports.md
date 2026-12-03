@@ -402,7 +402,7 @@ The keys of `species_dependent_value` must match the argument names of `expressi
 `ReactionRateExport` was introduced in FESTIM 2.0.
 ```
 
-When a model contains [reactions](../04_species_reactions/02_reactions.ipynb), it is often useful to visualise *where* and *how fast* a reaction proceeds. `ReactionRateExport` writes the rate of a given reaction to a file. The `direction` argument selects the `"forward"`, `"backward"`, or `"both"` (net) contribution.
+When a model contains [reactions](../03_species_reactions/02_reactions.ipynb), it is often useful to visualise *where* and *how fast* a reaction proceeds. `ReactionRateExport` writes the rate of a given reaction to a file. The `direction` argument selects the `"forward"`, `"backward"`, or `"both"` (net) contribution.
 
 Here we set up a 1D trapping problem where mobile hydrogen is trapped, and export the net trapping rate:
 

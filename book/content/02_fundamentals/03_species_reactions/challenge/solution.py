@@ -1,0 +1,51 @@
+"""
+SOLUTION 3 - Species and reactions
+==================================
+
+One possible answer to challenge.py.
+Running it writes expected_result.png, the plot that is saved next to this file.
+"""
+
+import festim as F
+import numpy as np
+from helpers import finish_solve_plot_and_check
+
+my_model = F.HydrogenTransportProblem()
+
+# ---- Mesh (chapter 1) ---------------------------------------------------
+my_model.mesh = F.Mesh1D(np.linspace(0, 10e-6, 501))
+
+# ---- Materials and subdomains (chapter 2) -------------------------------
+tungsten = F.Material(D_0=4.1e-7, E_D=0.39)
+wall = F.VolumeSubdomain1D(id=1, borders=[0, 10e-6], material=tungsten)
+left_surface = F.SurfaceSubdomain1D(id=1, x=0)
+right_surface = F.SurfaceSubdomain1D(id=2, x=10e-6)
+my_model.subdomains = [wall, left_surface, right_surface]
+
+# ---- Species and reactions (this chapter) -------------------------------
+# Mobile hydrogen diffuses through the wall.
+mobile_H = F.Species("H")
+
+# Trapped hydrogen does not diffuse.
+trapped_H = F.Species("trapped_H", mobile=False)
+
+# FESTIM works out the empty traps by itself: 5e25 in total, minus the full ones.
+empty_traps = F.ImplicitSpecies(n=5e25, others=[trapped_H])
+
+trapping = F.ArrheniusReaction(
+    reactant=[mobile_H, empty_traps],
+    product=[trapped_H],
+    k_0=9e-17,
+    E_k=0.39,
+    p_0=1e13,
+    E_p=1.2,
+    volume=wall,
+)
+
+my_model.species = [mobile_H, trapped_H]
+my_model.reactions = [trapping]
+
+# ---- The rest of the script (later chapters) ----------------------------
+# The boundary conditions (hydrogen comes in through the left surface), the temperature
+# and the settings are added for you, then the model is run, plotted and checked.
+finish_solve_plot_and_check(my_model, filename="expected_result.png")

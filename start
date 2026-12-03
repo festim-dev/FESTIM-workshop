@@ -1,0 +1,14 @@
+#!/bin/bash
+# Run by repo2docker's entrypoint before Jupyter starts, on every Binder and Thebe ("live code")
+# launch. It lives at the repo root, not in binder/, because the image workflow deletes binder/
+# before building and only regenerates binder/Dockerfile there.
+#
+# A mybinder pod is capped at about one CPU but sees every core of the host, so OpenBLAS,
+# OpenMP and torch each start one thread per host core. Those threads then fight over that
+# single core and make FESTIM/dolfinx runs painfully slow. Use one thread each.
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1
+
+exec "$@"

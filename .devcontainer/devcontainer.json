@@ -38,7 +38,14 @@
         // shows an iframe pointing at a server on a random localhost port, which a codespace
         // does not forward, so the plot comes up blank (affects any cell that never calls
         // pyvista.set_jupyter_backend).
-        "PYVISTA_JUPYTER_BACKEND": "html"
+        "PYVISTA_JUPYTER_BACKEND": "html",
+        // One thread each for OpenMP/OpenBLAS/MKL/numexpr (and torch, which follows
+        // OMP_NUM_THREADS). Same as the root `start` script does for Binder: a container can
+        // see more cores than it is given, and oversubscribed threads slow dolfinx down a lot.
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+        "NUMEXPR_NUM_THREADS": "1"
     },
 
     // Deliberately NO "hostRequirements". It filters the machine-type list, and asking for

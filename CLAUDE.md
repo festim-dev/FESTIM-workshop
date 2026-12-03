@@ -58,6 +58,12 @@ The environment is too heavy (dolfinx + occt + gcc + torch) to resolve inside a 
 
 - `binder/Dockerfile` is **generated** (`FROM <image>:<sha>`) and committed by that workflow.
   Never edit it, and never add other files to `binder/` — the action aborts if it finds any.
+- `start` at the repo root sets `OMP_NUM_THREADS=1` (and the OpenBLAS/MKL/numexpr equivalents)
+  for every Binder and Thebe launch: mybinder pods get about one CPU but see all host cores, and
+  the resulting thread oversubscription made notebooks painfully slow. It must stay at the root
+  (repo2docker only reads root config files because `binder/` is deleted before the build) and
+  must end with `exec "$@"`. `.devcontainer/devcontainer.json` sets the same variables in
+  `containerEnv` for Codespaces.
 - `apt.txt` at the repo root supplies system GL for pyvista. The blanket `*.txt` rule in
   `.gitignore` is negated by a `!apt.txt` line; keep that negation if you touch `.gitignore`.
 - The workflow must stay triggered on **every** push to `main`: `binder/Dockerfile` is only a

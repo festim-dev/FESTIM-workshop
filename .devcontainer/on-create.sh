@@ -25,3 +25,10 @@ while IFS= read -r -d '' md; do
 done < <(find book/content -name '*.md' -not -path '*/_build/*' -print0)
 
 echo "on-create: generated $count notebooks from MyST sources"
+
+# Show PyVista's "html" backend as plain HTML: VS Code cannot render the anywidget that
+# trame-pyvista returns for it. See the docstring in pyvista_html_backend.py.
+startup="${IPYTHONDIR:-$HOME/.ipython}/profile_default/startup"
+mkdir -p "$startup"
+cp .devcontainer/pyvista_html_backend.py "$startup/50-pyvista-html-backend.py"
+echo "on-create: installed the plain-HTML PyVista backend in $startup"

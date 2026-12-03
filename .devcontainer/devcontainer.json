@@ -30,7 +30,8 @@
     },
 
     // PyVista/VTK need an X display to render, even for the notebook (html) backend; without
-    // one VTK aborts the kernel. Xvfb (from apt.txt) is started by postStartCommand on :99.
+    // one VTK aborts the kernel. Xvfb (from apt.txt) is started by start-xvfb.sh on :99; if it
+    // is not running, VTK falls back to software OSMesa (libosmesa6, also in apt.txt).
     "containerEnv": {
         "DISPLAY": ":99",
         // Default PyVista to the self-contained "html" notebook backend. Its default ("trame")
@@ -52,7 +53,10 @@
     "waitFor": "onCreateCommand",
 
     // Every start, including resuming a stopped codespace: (re)start the virtual display.
+    // Also on every attach, so a display that failed to start or died comes back on the next
+    // connect. The script is idempotent (exits at once if Xvfb is already serving :99).
     "postStartCommand": "bash .devcontainer/start-xvfb.sh",
+    "postAttachCommand": "bash .devcontainer/start-xvfb.sh",
 
     "customizations": {
         "codespaces": {

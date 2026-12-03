@@ -20,7 +20,7 @@ conda env create -f environment.yml   # first time
 conda activate festim-workshop
 ```
 
-Key pinned deps: `festim==2.2rc1`, `fenics-dolfinx>=0.11`, `h-transport-materials` (material
+Key pinned deps: `festim==2.2`, `fenics-dolfinx>=0.11`, `h-transport-materials` (material
 property DB), `foam2dolfinx` (OpenFOAM→dolfinx CFD coupling), `openmc2dolfinx` (neutronics),
 `autoemulate`+`torch` (ML surrogates), `python-gmsh`, `pyvista`/`trame` (3D viz).
 

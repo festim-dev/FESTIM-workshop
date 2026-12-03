@@ -13,15 +13,17 @@ from helpers import run_plot_and_check
 from mpi4py import MPI
 
 # ---- The number to change once the model is written -------------------------
-# how easily the tritium crosses from the salt into the steel
+# how easily the tritium crosses from the salt into the vanadium
 # k = 2.2e-4  # m/s, found by changing it until the model went through the measurements
 k = 2.2e-4  # m/s, found by changing it until the model went through the measurements
 
 # ---- Parameters -------------------------------------------------------------
-inlet_concentration = 1e15  # T/m3, tritium in the salt that enters the tube
+inlet_concentration = 1e13  # T/m3, tritium in the salt that enters the tube
+k_back = 2.2e-7  # m/s, how easily the tritium goes back from the vanadium to the salt
+recombination = 2.2e-23  # m4/s, how easily two tritium atoms leave the vanadium as T2
 tube_file = "test_stand.bp"
 
-# the tritium in the salt and in the steel does not have the same concentration
+# the tritium in the salt and in the vanadium does not have the same concentration
 # where they touch, which needs this kind of model
 my_model = F.HydrogenTransportProblemDiscontinuous()
 
@@ -52,12 +54,12 @@ io4dolfinx.read_function(tube_file, diffusivity, name="diffusivity", backend="ad
 # ---- 3. Materials ---------------------------------------------------------
 # the diffusivity of the salt is a field, so it is given as D instead of D_0 and E_D
 flibe = F.Material(D=diffusivity)
-steel = F.Material(D_0=3.7e-7, E_D=0.538)
+vanadium = F.Material(D_0=3.1e-8, E_D=0.045)
 
 # ---- 4. Subdomains --------------------------------------------------------
 # the id is the tag of that volume or surface in the mesh
 salt = F.VolumeSubdomain(id=1, material=flibe)
-wall = F.VolumeSubdomain(id=2, material=steel)
+wall = F.VolumeSubdomain(id=2, material=vanadium)
 inlet = F.SurfaceSubdomain(id=3)
 outlet = F.SurfaceSubdomain(id=4)
 
@@ -67,22 +69,22 @@ bubbler_surfaces = [F.SurfaceSubdomain(id=tag) for tag in [6, 7, 8, 9]]
 my_model.subdomains = [salt, wall, inlet, outlet] + bubbler_surfaces
 
 # ---- 5. Species and temperature -------------------------------------------
-# the tritium lives in the salt and in the steel
+# the tritium lives in the salt and in the vanadium
 tritium = F.Species("T", subdomains=[salt, wall])
 
 my_model.species = [tritium]
 my_model.temperature = 973  # K (700 C)
 
-# ---- 6. Interface between the salt and the steel --------------------------
-# tritium leaves the salt and enters the steel with a flux of k * c. With
-# k_minus=0 none of it comes back.
+# ---- 6. Interface between the salt and the vanadium -----------------------
+# tritium leaves the salt and enters the vanadium with a flux of k * c, and a little
+# of it comes back
 crossing = F.InterfaceReaction(
     id=5,
     subdomains=[salt, wall],
     reactants=[tritium],
     products=[tritium],
     k_plus=k,
-    k_minus=0,
+    k_minus=k_back,
 )
 
 my_model.interfaces = [crossing]
@@ -104,13 +106,23 @@ comes_in = F.FixedConcentrationBC(
 # the salt leaves with whatever tritium is left in it
 goes_out = F.OutflowBC(subdomain=outlet, species=tritium)
 
-# on the outside of the wall, the sweep gas takes the tritium away at once
-swept_away = [
-    F.FixedConcentrationBC(subdomain=surface, value=0, species=tritium)
+# On the outside of the wall, two tritium atoms meet and leave together as a T2
+# molecule, which the helium carries to the bubbler. The more tritium there is at the
+# surface, the more often this happens: the flux is recombination * c * c.
+leaves_as_T2 = [
+    F.SurfaceReactionBC(
+        reactant=[tritium, tritium],
+        gas_pressure=0,
+        k_r0=recombination,
+        E_kr=0,
+        k_d0=0,
+        E_kd=0,
+        subdomain=surface,
+    )
     for surface in bubbler_surfaces
 ]
 
-my_model.boundary_conditions = [comes_in, goes_out] + swept_away
+my_model.boundary_conditions = [comes_in, goes_out] + leaves_as_T2
 
 # ---- 9. Exports -----------------------------------------------------------
 # the tritium that crosses the outside of the wall in front of each bubbler (T/s):
@@ -123,7 +135,7 @@ my_model.exports = to_the_bubblers
 
 # ---- 10. Settings ---------------------------------------------------------
 # steady state: the test stand has been running for a long time
-my_settings = F.Settings(atol=1e5, rtol=1e-10, transient=False)
+my_settings = F.Settings(atol=1e3, rtol=1e-10, transient=False)
 
 my_model.settings = my_settings
 

@@ -3,33 +3,36 @@ APPLICATION CHALLENGE 2 - Measuring how fast tritium leaves the salt
 ====================================================================
 
 The FLiBe of a breeding blanket carries the tritium it has bred. Wherever the salt
-flows in a steel pipe, some of that tritium goes from the salt into the steel, crosses
-it and escapes. In a permeator this is wanted; in a heat exchanger it is a leak.
+flows along a metal wall, some of that tritium goes from the salt into the metal,
+crosses it and escapes. In a permeator this is wanted; in a heat exchanger it is a leak.
 Either way, a designer needs to know how fast it happens.
 
-Nobody can tell without measuring it, so a test stand was built: one steel tube, 24 m
-long, coiled in an oven at 700 C. The outside of the tube is split in four sections of
-6 m. Each section has its own sweep gas, which ends in its own bubbler, where the
-tritium is trapped and counted.
+Nobody can tell without measuring it, so a test stand was built: one vanadium tube,
+24 m long, coiled in an oven at 700 C. The outside of the tube is split in four
+sections of 6 m. Each section is swept by its own stream of helium, which ends in its
+own bubbler, where the tritium is trapped and counted.
 
         bubbler 1     bubbler 2     bubbler 3     bubbler 4
-            ^             ^             ^             ^         sweep gas (c = 0)
-       ====================================================     steel wall, 0.5 mm
+            ^             ^             ^             ^         helium sweep gas
+       ====================================================     vanadium wall, 0.5 mm
         salt in      FLiBe, 4 m/s    ->    ->       salt out    r = 0.003 m
-        c = 1e15 T/m3
+        c = 1e13 T/m3
        - - - - - - - - - - - - - - - - - - - - - - - - - - -    r = 0 (axis of the tube)
        z = 0       6 m          12 m          18 m       24 m
 
 Every hour, for 8 hours, the tritium collected so far by each bubbler was counted.
 These measurements are in the file bubbler_measurements.csv.
 
-Where the salt touches the steel, tritium crosses from one to the other. The flux that
-crosses is proportional to the tritium concentration c in the salt there:
+Where the salt touches the vanadium, tritium crosses from one to the other. The flux
+that goes from the salt into the vanadium is proportional to the tritium concentration
+c in the salt there:
 
         flux = k * c        k in m/s
 
 The number k says how easily the tritium gets out of the salt. Nobody knows it: it is
-what the test stand is for.
+what the test stand is for. (A little tritium also goes back the other way, and on the
+outside of the wall it leaves the vanadium as T2 gas: those two rates are known, and
+given in the script.)
 
 Your task has two parts:
   1. Build a FESTIM model of the test stand.
@@ -38,7 +41,7 @@ Your task has two parts:
 Keep the k you find: the next challenge uses it in a heat exchanger.
 
                  D_0 (m2/s)   E_D (eV)
-    steel         3.7e-7       0.538
+    vanadium      3.1e-8       0.045
     FLiBe         the salt is stirred by its turbulent flow: its diffusivity is not a
                   D_0 and an E_D but a field, read from a file (see below)
 
@@ -49,17 +52,17 @@ outside of the wall, and FESTIM is told that it is cylindrical. Each part of the
 carries a number, its tag:
 
     volumes       1   the salt
-                  2   the steel wall
+                  2   the vanadium wall
     surfaces      3   the inlet  (where the salt comes in)
                   4   the outlet (where the salt goes out)
-                  5   the interface between the salt and the steel
+                  5   the interface between the salt and the vanadium
             6 7 8 9   the outside of the wall, in front of bubblers 1, 2, 3 and 4
 
 What is simplified, because this is a demonstration and not a design:
   * the measurements are made up: they come from this same model, with some noise;
-  * everything that happens between the salt and the steel is summed up in the single
-    number k. A finer model could resolve the thin layer of salt at the wall, add traps
-    in the steel, a coating on it...
+  * everything that happens between the salt and the vanadium is summed up in the
+    single number k. A finer model could resolve the thin layer of salt at the wall,
+    add traps in the vanadium, a coating on it...
 
 The script below has 11 steps. Reading the file, the four bubblers and the plot are
 given; every FESTIM object marked None is yours to write. The lines that hand your
@@ -82,14 +85,16 @@ from helpers import run_plot_and_check
 from mpi4py import MPI
 
 # ---- The number to change once the model is written -------------------------
-# how easily the tritium crosses from the salt into the steel
+# how easily the tritium crosses from the salt into the vanadium
 k = 1e-5  # m/s   <-- a first guess, and a bad one: change it and run again
 
 # ---- Parameters -------------------------------------------------------------
-inlet_concentration = 1e15  # T/m3, tritium in the salt that enters the tube
+inlet_concentration = 1e13  # T/m3, tritium in the salt that enters the tube
+k_back = 2.2e-7  # m/s, how easily the tritium goes back from the vanadium to the salt
+recombination = 2.2e-23  # m4/s, how easily two tritium atoms leave the vanadium as T2
 tube_file = "test_stand.bp"
 
-# the tritium in the salt and in the steel does not have the same concentration
+# the tritium in the salt and in the vanadium does not have the same concentration
 # where they touch, which needs this kind of model
 my_model = F.HydrogenTransportProblemDiscontinuous()
 
@@ -121,11 +126,11 @@ io4dolfinx.read_function(tube_file, diffusivity, name="diffusivity", backend="ad
 # Two F.Material.
 #   - the FLiBe: its diffusivity is ready-made, so give it D=diffusivity instead of
 #     D_0 and E_D
-#   - the steel: D_0 and E_D of the table above
+#   - the vanadium: D_0 and E_D of the table above
 # ------------------------------- YOUR TURN -------------------------------
 flibe = None
 
-steel = None
+vanadium = None
 # -------------------------------------------------------------------------
 
 # ---- 4. Subdomains --------------------------------------------------------
@@ -156,14 +161,14 @@ tritium = None
 my_model.species = [tritium]
 my_model.temperature = 973  # K (700 C)
 
-# ---- 6. Interface between the salt and the steel --------------------------
-# An F.InterfaceReaction: tritium leaves the salt and enters the steel, with a flux of
-# k * c. It needs
+# ---- 6. Interface between the salt and the vanadium -----------------------
+# An F.InterfaceReaction: tritium leaves the salt and enters the vanadium, with a flux
+# of k * c. It needs
 #     id                    the tag of the interface in the mesh
 #     subdomains            [where it comes from, where it goes]
 #     reactants, products   [tritium] for both: the same species on each side
-#     k_plus                the rate from the salt to the steel: k
-#     k_minus               the rate back from the steel to the salt: 0
+#     k_plus                the rate from the salt to the vanadium: k
+#     k_minus               the rate back from the vanadium to the salt: k_back
 # ------------------------------- YOUR TURN -------------------------------
 crossing = None
 # -------------------------------------------------------------------------
@@ -190,13 +195,23 @@ comes_in = None
 goes_out = None
 # -------------------------------------------------------------------------
 
-# on the outside of the wall, the sweep gas takes the tritium away at once
-swept_away = [
-    F.FixedConcentrationBC(subdomain=surface, value=0, species=tritium)
+# On the outside of the wall, two tritium atoms meet and leave together as a T2
+# molecule, which the helium carries to the bubbler. The more tritium there is at the
+# surface, the more often this happens: the flux is recombination * c * c.
+leaves_as_T2 = [
+    F.SurfaceReactionBC(
+        reactant=[tritium, tritium],
+        gas_pressure=0,
+        k_r0=recombination,
+        E_kr=0,
+        k_d0=0,
+        E_kd=0,
+        subdomain=surface,
+    )
     for surface in bubbler_surfaces
 ]
 
-my_model.boundary_conditions = [comes_in, goes_out] + swept_away
+my_model.boundary_conditions = [comes_in, goes_out] + leaves_as_T2
 
 # ---- 9. Exports -----------------------------------------------------------
 # the tritium that crosses the outside of the wall in front of each bubbler (T/s):
@@ -208,7 +223,7 @@ to_the_bubblers = [
 my_model.exports = to_the_bubblers
 
 # ---- 10. Settings ---------------------------------------------------------
-# An F.Settings with an absolute tolerance of 1e5 and a relative tolerance of 1e-10.
+# An F.Settings with an absolute tolerance of 1e3 and a relative tolerance of 1e-10.
 # The test stand has been running for a long time, so the model is steady state:
 # transient=False
 # ------------------------------- YOUR TURN -------------------------------

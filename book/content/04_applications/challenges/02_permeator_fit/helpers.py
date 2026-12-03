@@ -27,12 +27,14 @@ os.chdir(HERE)
 RADIUS = 0.003  # m, inner radius of the tube
 MEAN_VELOCITY = 4.0  # m/s, mean velocity of the salt in the tube
 TEST_STAND_LENGTH = 24.0  # m
-INLET_CONCENTRATION = 1e15  # T/m3, tritium in the salt that enters the tube
+INLET_CONCENTRATION = 1e13  # T/m3, tritium in the salt that enters the tube
 BECQUEREL_PER_ATOM = np.log(2) / (12.32 * 365.25 * 24 * 3600)  # activity of one T atom
 
 # tags of the mesh
 SALT, WALL, INLET, OUTLET, INTERFACE = 1, 2, 3, 4, 5
 BUBBLERS = (6, 7, 8, 9)
+
+K_BACK = 2.2e-7  # m/s, rate back from the vanadium to the salt (given in the script)
 
 # The value of k that was used to make the fake measurements (see _make_fake_measurements)
 TRUE_K = 2.2e-4  # m/s
@@ -41,7 +43,7 @@ TRUE_K = 2.2e-4  # m/s
 # drift without being noticed.
 BEST_K = 2.2e-4  # m/s, the k that fits the measurements best (to two digits)
 BEST_MISFIT = 0.8  # the misfit with that k
-GOOD_MISFIT = 1.1  # a fit is called good below this
+GOOD_MISFIT = 1.6  # a fit is called good below this
 
 
 # ------------------------------------------------------------------------------
@@ -75,19 +77,19 @@ sys.excepthook = _friendly_not_yet
 # The measurements
 # ------------------------------------------------------------------------------
 def _load_measurements():
-    """Times (hours), tritium collected by each bubbler (kBq, one row per section) and
-    its uncertainty (kBq), from bubbler_measurements.csv."""
+    """Times (hours), tritium collected by each bubbler (Bq, one row per section) and
+    its uncertainty (Bq), from bubbler_measurements.csv."""
     data = np.genfromtxt(HERE / "bubbler_measurements.csv", delimiter=",", names=True)
-    sections = [f"section_{i + 1}_kBq" for i in range(len(BUBBLERS))]
+    sections = [f"section_{i + 1}_Bq" for i in range(len(BUBBLERS))]
     measured = np.array([data[name] for name in sections])
-    uncertainty = np.array([data[name.replace("kBq", "uncertainty_kBq")] for name in sections])
+    uncertainty = np.array([data[name.replace("Bq", "uncertainty_Bq")] for name in sections])
     return data["time_h"], measured, uncertainty
 
 
 def _collected(rates, hours):
-    """Tritium in each bubbler (kBq) after these hours, from what reaches it (T/s)."""
+    """Tritium in each bubbler (Bq) after these hours, from what reaches it (T/s)."""
     seconds = np.asarray(hours) * 3600
-    return np.asarray(rates)[:, None] * seconds[None, :] * BECQUEREL_PER_ATOM / 1e3
+    return np.asarray(rates)[:, None] * seconds[None, :] * BECQUEREL_PER_ATOM
 
 
 # ------------------------------------------------------------------------------
@@ -105,7 +107,7 @@ def _hints(model):
     if set(volumes) != {SALT, WALL}:
         hints.append(
             f"the ids of the two volume subdomains must be the tags of the mesh, {SALT} "
-            f"for the salt and {WALL} for the steel (yours are {sorted(volumes)})"
+            f"for the salt and {WALL} for the vanadium (yours are {sorted(volumes)})"
         )
     surfaces = sorted(s.id for s in model.subdomains if isinstance(s, F.SurfaceSubdomain))
     if surfaces != sorted((INLET, OUTLET, *BUBBLERS)):
@@ -117,26 +119,35 @@ def _hints(model):
     interfaces = list(model.interfaces or [])
     reactions = [i for i in interfaces if isinstance(i, F.InterfaceReaction)]
     if not reactions:
-        hints.append("the interface between the salt and the steel must be an F.InterfaceReaction")
+        hints.append("the interface between the salt and the vanadium must be an F.InterfaceReaction")
     else:
         reaction = reactions[0]
         if reaction.id != INTERFACE:
             hints.append(f"the interface has the tag {INTERFACE} in the mesh")
         if [s.id for s in reaction.subdomains] != [SALT, WALL]:
             hints.append(
-                "the tritium goes from the salt to the steel, so the interface needs "
+                "the tritium goes from the salt to the vanadium, so the interface needs "
                 "subdomains=[salt, wall], in this order"
             )
-        if reaction.k_minus != 0:
-            hints.append("the tritium does not come back from the steel: k_minus=0")
+        if not np.isclose(reaction.k_minus, K_BACK):
+            hints.append(
+                f"the rate back from the vanadium to the salt is k_back: k_minus=k_back "
+                f"({K_BACK:g} m/s)"
+            )
 
     drifts = [t for t in (model.drift_terms or []) if isinstance(t, F.AdvectionTerm)]
     if not drifts:
         hints.append("there is no advection: the salt does not carry the tritium along the tube")
     elif drifts[0].subdomain.id != SALT:
-        hints.append("the advection term acts in the salt, not in the steel")
+        hints.append("the advection term acts in the salt, not in the vanadium")
 
     bcs = model.boundary_conditions or []
+    recombining = {bc.subdomain.id for bc in bcs if isinstance(bc, F.SurfaceReactionBC)}
+    if not set(BUBBLERS) <= recombining:
+        hints.append(
+            "the four F.SurfaceReactionBC of the bubbler surfaces (given in the script) "
+            "must be in the boundary conditions"
+        )
     fixed = [bc for bc in bcs if isinstance(bc, F.FixedConcentrationBC)]
     outflow = [bc for bc in bcs if isinstance(bc, F.OutflowBC)]
     if not any(bc.subdomain.id == INLET for bc in fixed):
@@ -207,7 +218,7 @@ def _test_stand(k, rates, z, concentration, prefix):
     simulated = _collected(rates, hours)
 
     print(f"Test stand, with k = {k:.3g} m/s")
-    print("  tritium collected after 8 hours (kBq):")
+    print("  tritium collected after 8 hours (Bq):")
     print("                   bubbler 1   bubbler 2   bubbler 3   bubbler 4")
     print("    measured    " + "".join(f"{v:12.0f}" for v in measured[:, -1]))
     print("    your model  " + "".join(f"{v:12.0f}" for v in simulated[:, -1]))
@@ -298,7 +309,7 @@ def _plot_fit(k, rates, hours, measured, uncertainty, filename):
         ax.set_xticks([0, 2, 4, 6, 8])
         ax.locator_params(axis="y", nbins=4)
         ax.set_xlabel("Time (hours)")
-        ax.set_ylabel("Tritium collected (kBq)")
+        ax.set_ylabel("Tritium collected (Bq)")
         fig.savefig(HERE / filename, dpi=200, bbox_inches="tight")
         plt.close(fig)
     print(f"Plot saved to {filename} - click on it to open it.")
@@ -312,11 +323,11 @@ def _make_fake_measurements(model, seed=5, noise=0.04):
     rates, _, _ = _run(model)
     hours = np.arange(1.0, 9.0)
     exact = _collected(rates, hours)
-    # each count is uncertain by a few percent, and never by less than 2 kBq
-    uncertainty = np.maximum(noise * exact, 2.0)
+    # each count is uncertain by a few percent, and never by less than 20 Bq
+    uncertainty = np.maximum(noise * exact, 20.0)
     noisy = exact + np.random.default_rng(seed).normal(0, 1, exact.shape) * uncertainty
-    names = [f"section_{i + 1}_kBq" for i in range(len(BUBBLERS))]
-    names += [f"section_{i + 1}_uncertainty_kBq" for i in range(len(BUBBLERS))]
+    names = [f"section_{i + 1}_Bq" for i in range(len(BUBBLERS))]
+    names += [f"section_{i + 1}_uncertainty_Bq" for i in range(len(BUBBLERS))]
     with open(HERE / "bubbler_measurements.csv", "w") as f:
         f.write("time_h," + ",".join(names) + "\n")
         for j, hour in enumerate(hours):

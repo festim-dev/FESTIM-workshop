@@ -63,7 +63,8 @@ The environment is too heavy (dolfinx + occt + gcc + torch) to resolve inside a 
   the resulting thread oversubscription made notebooks painfully slow. It must stay at the root
   (repo2docker only reads root config files because `binder/` is deleted before the build) and
   must end with `exec "$@"`. `.devcontainer/devcontainer.json` sets the same variables in
-  `containerEnv` for Codespaces.
+  `containerEnv` for Codespaces, and `.readthedocs.yml` exports them in the Sphinx build command
+  (with a `pre_build` line that logs visible cores vs. the container's CPU quota).
 - `apt.txt` at the repo root supplies system GL for pyvista. The blanket `*.txt` rule in
   `.gitignore` is negated by a `!apt.txt` line; keep that negation if you touch `.gitignore`.
 - The workflow must stay triggered on **every** push to `main`: `binder/Dockerfile` is only a

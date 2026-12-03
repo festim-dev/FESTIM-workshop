@@ -26,6 +26,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # The image is only rebuilt on a push to main, so on a pull request that changes the
+      # FESTIM pin in environment.yml it still has the old version. Install the pinned one
+      # on top (FESTIM is pure Python, its dependencies are already in the image) so the
+      # challenges are tested with the version learners will get once this is merged.
+      - name: Match the FESTIM version pinned in environment.yml
+        run: |
+          export PATH="/srv/conda/envs/notebook/bin:$PATH"
+          pin=$(grep -oE 'festim==[^ #]+' environment.yml | head -n 1)
+          echo "environment.yml pins $pin"
+          python -m pip install --no-deps --quiet "$pin"
+
       - name: Run every challenge and its solution
         run: |
           export PATH="/srv/conda/envs/notebook/bin:$PATH"
